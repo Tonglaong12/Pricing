@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<link rel="apple-touch-icon" href="Icon.jpg">
-<link rel="icon" type="image/jpeg" href="Icon.jpg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Pricing">
 <meta name="format-detection" content="telephone=no">
@@ -277,6 +277,7 @@ select{width:100%;font-size:18px;padding:12px;border-radius:10px;border:2px soli
 <label id="o_rl" for="o_rate">เงินเดือน (บาท)</label>
 <input id="o_rate" type="text" inputmode="decimal" placeholder="0">
 <p class="note" id="o_info"></p>
+<p class="note" id="o_sync">กำลังเชื่อมต่อ…</p>
 </div>
 
 <div class="card">
@@ -388,7 +389,7 @@ $('tE').onclick=function(){tab('E')};
 /* OT page */
 var OK='ot-calc-v1',os={mode:'salary',rate:'',items:[]};
 try{var ox=JSON.parse(localStorage.getItem(OK)||'null');if(ox){os.mode=ox.mode==='hour'?'hour':'salary';os.rate=ox.rate||'';os.items=Array.isArray(ox.items)?ox.items:[]}}catch(e){}
-function osave(){try{localStorage.setItem(OK,JSON.stringify(os))}catch(e){}}
+function osave(){try{localStorage.setItem(OK,JSON.stringify(os))}catch(e){}if(window.__otPush)window.__otPush({mode:os.mode,rate:os.rate,items:os.items})}
 function p2(n){return String(n).padStart(2,'0')}
 var oview='month',on0=new Date(),oym=on0.getFullYear()+'-'+p2(on0.getMonth()+1);
 var MN=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
@@ -448,6 +449,8 @@ os.items.push({id:Date.now(),d:$('o_d').value,s:$('o_s').value,e:$('o_e').value,
 oym=$('o_d').value.slice(0,7);osave();orender();
 };
 orender();
+window.__otGet=function(){return os};
+window.__otApply=function(d){os.mode=d.mode==='hour'?'hour':'salary';os.rate=d.rate||'';os.items=Array.isArray(d.items)?d.items:[];try{localStorage.setItem(OK,JSON.stringify(os))}catch(e){}$('o_mode').value=os.mode;if(document.activeElement!==$('o_rate'))$('o_rate').value=os.rate;orender()};
 function petPlay(t){
 var el=$('pet'+t);if(!el)return;
 el.classList.remove('hop');void el.offsetWidth;el.classList.add('hop');if(t==='E')return;
@@ -493,6 +496,50 @@ $('aDec').onclick=function(){setA('dec')};
 $('reset3').onclick=function(){['old3','new3','adj3'].forEach(function(i){$(i).value=''});setA('inc')};
 calc3();
 })();
+</script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getFirestore,doc,setDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+/* ===== วาง firebaseConfig ของโปรเจกต์ตรงนี้ (แทนค่า PASTE ทั้งหมด) ===== */
+const FIREBASE_CONFIG={apiKey:"AIzaSyDsxyR46mA90tSvxIw9EL40ZdM11TEj-R4",authDomain:"pricing-5a840.firebaseapp.com",projectId:"pricing-5a840",storageBucket:"pricing-5a840.firebasestorage.app",messagingSenderId:"364706974216",appId:"1:364706974216:web:708a5174dedcb02081dfbd"};
+/* ===== รหัสซิงก์คงที่ (ล็อกไว้ในโค้ด) ===== */
+const SYNC_DOC=["sync","tonglaong-ot"];
+const el=document.getElementById('o_sync');
+const say=function(t){if(el)el.textContent=t};
+if(String(FIREBASE_CONFIG.apiKey).indexOf('PASTE')===0){
+  say('ยังไม่ได้ใส่ firebaseConfig · ข้อมูลเก็บในเครื่องนี้');
+}else{
+  try{
+    const db=getFirestore(initializeApp(FIREBASE_CONFIG));
+    const ref=doc(db,SYNC_DOC[0],SYNC_DOC[1]);
+    let first=true,timer=null;
+    window.__otPush=function(d){
+      clearTimeout(timer);
+      timer=setTimeout(function(){
+        setDoc(ref,{mode:d.mode,rate:String(d.rate||''),items:d.items,updated:Date.now()})
+          .then(function(){say('เชื่อมต่ออัตโนมัติแล้ว ✨')})
+          .catch(function(){say('ซิงก์ไม่สำเร็จ · ข้อมูลยังอยู่ในเครื่อง')});
+      },400);
+    };
+    onSnapshot(ref,function(s){
+      if(s.metadata.hasPendingWrites)return;
+      if(s.metadata.fromCache&&!s.exists())return;
+      const r=s.exists()?s.data():null;
+      if(first){
+        first=false;
+        const l=window.__otGet();
+        if(!r){window.__otPush({mode:l.mode,rate:l.rate,items:l.items})}
+        else{
+          const m={};(r.items||[]).concat(l.items).forEach(function(it){m[it.id]=it});
+          const items=Object.keys(m).map(function(k){return m[k]});
+          window.__otApply({mode:r.mode||l.mode,rate:r.rate||l.rate,items:items});
+          if(items.length!==(r.items||[]).length)window.__otPush(window.__otGet());
+        }
+      }else if(r){window.__otApply(r)}
+      say('เชื่อมต่ออัตโนมัติแล้ว ✨');
+    },function(){say('ซิงก์ไม่สำเร็จ · ข้อมูลยังอยู่ในเครื่อง')});
+  }catch(e){say('เชื่อมต่อไม่สำเร็จ · ข้อมูลเก็บในเครื่องนี้')}
+}
 </script>
 </body>
 </html>
