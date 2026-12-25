@@ -2,29 +2,24 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Pricing">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#e9f5e1">
-<meta name="application-name" content="Pricing">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-180.png">
-<link rel="icon" type="image/png" href="icon-192.png">
 
 <title>คำนวณส่วนลด &amp; กำไร</title>
 <style>
 :root{--bg:#eef0f0;--card:#fbfaf9;--text:#515e5d;--muted:#6a7776;--line:#dfd1c9;--sky:#8fa8aa;--accent:#b89983;--accent-text:#2b3433;--good:#3f7d62;--bad:#b5524a;
-color-scheme:light}
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
 
 
 *{box-sizing:border-box}
-html,body{margin:0;min-height:100%;min-height:100dvh}
-html{-webkit-touch-callout:none}
+html,body{margin:0}
 body{background:var(--bg);color:var(--text);font-family:-apple-system,"Sarabun","Noto Sans Thai",system-ui,sans-serif;font-size:16px;line-height:1.4}
-main{max-width:480px;margin:0 auto;min-height:100dvh;padding:16px;padding-top:calc(16px + env(safe-area-inset-top,0px));padding-bottom:calc(24px + env(safe-area-inset-bottom,0px));padding-left:calc(16px + env(safe-area-inset-left,0px));padding-right:calc(16px + env(safe-area-inset-right,0px))}
+main{max-width:480px;margin:0 auto;padding:16px}
 h1{font-size:20px;margin:4px 0 14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
 label{display:block;font-size:14px;color:var(--muted);margin:10px 0 4px}
@@ -134,12 +129,6 @@ select{width:100%;font-size:18px;padding:12px;border-radius:10px;border:2px soli
 .amt{font-weight:700;white-space:nowrap}
 .del{background:transparent;border:0;color:var(--muted);font-size:18px;padding:6px 10px;cursor:pointer}
 .empty{color:var(--muted);text-align:center;padding:12px 0}
-
-/* full-screen app feel */
-body{-webkit-user-select:none;user-select:none;-webkit-overflow-scrolling:touch}
-input,select,textarea{-webkit-user-select:text;user-select:text}
-button{-webkit-tap-highlight-color:transparent}
-@media (display-mode:standalone),(display-mode:fullscreen){body{overscroll-behavior:none}}
 </style>
 </head>
 <body class="pA">
@@ -288,7 +277,6 @@ button{-webkit-tap-highlight-color:transparent}
 <label id="o_rl" for="o_rate">เงินเดือน (บาท)</label>
 <input id="o_rate" type="text" inputmode="decimal" placeholder="0">
 <p class="note" id="o_info"></p>
-<p class="note" id="o_sync">กำลังเชื่อมต่อ…</p>
 </div>
 
 <div class="card">
@@ -326,12 +314,6 @@ button{-webkit-tap-highlight-color:transparent}
 </div>
 </main>
 
-<script>
-(function(){
-  ['gesturestart','gesturechange','gestureend'].forEach(function(e){document.addEventListener(e,function(ev){ev.preventDefault()})});
-  var t=0;document.addEventListener('touchend',function(ev){var n=Date.now();if(n-t<300&&ev.target.tagName!=='INPUT')ev.preventDefault();t=n},{passive:false});
-})();
-</script>
 <script>
 (function(){
 var $=function(i){return document.getElementById(i)};
@@ -406,12 +388,12 @@ $('tE').onclick=function(){tab('E')};
 /* OT page */
 var OK='ot-calc-v1',os={mode:'salary',rate:'',items:[]};
 try{var ox=JSON.parse(localStorage.getItem(OK)||'null');if(ox){os.mode=ox.mode==='hour'?'hour':'salary';os.rate=ox.rate||'';os.items=Array.isArray(ox.items)?ox.items:[]}}catch(e){}
-function osave(){try{localStorage.setItem(OK,JSON.stringify(os))}catch(e){}if(window.__otPush)window.__otPush({mode:os.mode,rate:os.rate,items:os.items})}
+function osave(){try{localStorage.setItem(OK,JSON.stringify(os))}catch(e){}}
 function p2(n){return String(n).padStart(2,'0')}
 var oview='month',on0=new Date(),oym=on0.getFullYear()+'-'+p2(on0.getMonth()+1);
 var MN=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 function otm(v){var a=String(v||'0:0').split(':').map(Number);return a[0]*60+a[1]}
-function orate(){var r=parseFloat(String(os.rate).replace(/,/g,''))||0;return os.mode==='salary'?r/30/8.5:r}
+function orate(){var r=parseFloat(String(os.rate).replace(/,/g,''))||0;return os.mode==='salary'?r/30/8:r}
 function ofh(m){var h=Math.floor(m/60),r=Math.round(m%60);return h+' ชม. '+(r?r+' น.':'')}
 function odstr(d){var a=d.split('-');return a[2]+'/'+a[1]+'/'+(+a[0]+543)}
 function odow(d){return ['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'][new Date(d+'T00:00:00').getDay()]}
@@ -424,7 +406,7 @@ return{total:total,inside:inside,out:out,payIn:it.hol?inside/60*r:0,payOut:out/6
 }
 function orender(){
 $('o_rl').textContent=os.mode==='salary'?'เงินเดือน (บาท)':'ค่าแรง/ชม. (บาท)';
-$('o_info').textContent='เวลางาน 08:00–17:30 (8.5 ชม. ไม่รวมพักเที่ยง 1 ชม.) · ค่าแรง '+f(orate())+' บาท/ชม.'+(os.mode==='salary'?' (เงินเดือน ÷ 30 ÷ 8.5)':'');
+$('o_info').textContent='เวลางาน 08:00–17:30 (8.5 ชม. ไม่รวมพักเที่ยง 1 ชม.) · ค่าแรง '+f(orate())+' บาท/ชม.'+(os.mode==='salary'?' (เงินเดือน ÷ 30 ÷ 8)':'');
 var T=0,O=0,PO=0,PI=0,L=$('o_list');L.innerHTML='';
 var vis=oview==='month'?os.items.filter(function(x){return x.d.slice(0,7)===oym}):os.items;
 $('o_vm').classList.toggle('on',oview==='month');$('o_va').classList.toggle('on',oview==='all');
@@ -466,8 +448,6 @@ os.items.push({id:Date.now(),d:$('o_d').value,s:$('o_s').value,e:$('o_e').value,
 oym=$('o_d').value.slice(0,7);osave();orender();
 };
 orender();
-window.__otGet=function(){return os};
-window.__otApply=function(d){os.mode=d.mode==='hour'?'hour':'salary';os.rate=d.rate||'';os.items=Array.isArray(d.items)?d.items:[];try{localStorage.setItem(OK,JSON.stringify(os))}catch(e){}$('o_mode').value=os.mode;if(document.activeElement!==$('o_rate'))$('o_rate').value=os.rate;orender()};
 function petPlay(t){
 var el=$('pet'+t);if(!el)return;
 el.classList.remove('hop');void el.offsetWidth;el.classList.add('hop');if(t==='E')return;
@@ -513,50 +493,6 @@ $('aDec').onclick=function(){setA('dec')};
 $('reset3').onclick=function(){['old3','new3','adj3'].forEach(function(i){$(i).value=''});setA('inc')};
 calc3();
 })();
-</script>
-<script type="module">
-import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import {getFirestore,doc,setDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-/* ===== วาง firebaseConfig ของโปรเจกต์ตรงนี้ (แทนค่า PASTE ทั้งหมด) ===== */
-const FIREBASE_CONFIG={apiKey:"AIzaSyDsxyR46mA90tSvxIw9EL40ZdM11TEj-R4",authDomain:"pricing-5a840.firebaseapp.com",projectId:"pricing-5a840",storageBucket:"pricing-5a840.firebasestorage.app",messagingSenderId:"364706974216",appId:"1:364706974216:web:708a5174dedcb02081dfbd"};
-/* ===== รหัสซิงก์คงที่ (ล็อกไว้ในโค้ด) ===== */
-const SYNC_DOC=["sync","tonglaong-ot"];
-const el=document.getElementById('o_sync');
-const say=function(t){if(el)el.textContent=t};
-if(String(FIREBASE_CONFIG.apiKey).indexOf('PASTE')===0){
-  say('ยังไม่ได้ใส่ firebaseConfig · ข้อมูลเก็บในเครื่องนี้');
-}else{
-  try{
-    const db=getFirestore(initializeApp(FIREBASE_CONFIG));
-    const ref=doc(db,SYNC_DOC[0],SYNC_DOC[1]);
-    let first=true,timer=null;
-    window.__otPush=function(d){
-      clearTimeout(timer);
-      timer=setTimeout(function(){
-        setDoc(ref,{mode:d.mode,rate:String(d.rate||''),items:d.items,updated:Date.now()})
-          .then(function(){say('เชื่อมต่ออัตโนมัติแล้ว ✨')})
-          .catch(function(){say('ซิงก์ไม่สำเร็จ · ข้อมูลยังอยู่ในเครื่อง')});
-      },400);
-    };
-    onSnapshot(ref,function(s){
-      if(s.metadata.hasPendingWrites)return;
-      if(s.metadata.fromCache&&!s.exists())return;
-      const r=s.exists()?s.data():null;
-      if(first){
-        first=false;
-        const l=window.__otGet();
-        if(!r){window.__otPush({mode:l.mode,rate:l.rate,items:l.items})}
-        else{
-          const m={};(r.items||[]).concat(l.items).forEach(function(it){m[it.id]=it});
-          const items=Object.keys(m).map(function(k){return m[k]});
-          window.__otApply({mode:r.mode||l.mode,rate:r.rate||l.rate,items:items});
-          if(items.length!==(r.items||[]).length)window.__otPush(window.__otGet());
-        }
-      }else if(r){window.__otApply(r)}
-      say('เชื่อมต่ออัตโนมัติแล้ว ✨');
-    },function(){say('ซิงก์ไม่สำเร็จ · ข้อมูลยังอยู่ในเครื่อง')});
-  }catch(e){say('เชื่อมต่อไม่สำเร็จ · ข้อมูลเก็บในเครื่องนี้')}
-}
 </script>
 </body>
 </html>
