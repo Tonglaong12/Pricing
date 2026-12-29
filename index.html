@@ -588,7 +588,7 @@ function start(id){
 }
 async function connect(){
   const c=inp.value.trim();
-  if(c.length<12){show('รหัสสั้นเกินไป ต้องอย่างน้อย 12 ตัวอักษร');return}
+ if(c.length<4){show('รหัสสั้นเกินไป ต้องอย่างน้อย 4 ตัวอักษร');return}
   try{
     const id=await sha(c);
     try{localStorage.setItem(KEY,id)}catch(e){}
