@@ -274,6 +274,11 @@ select{width:100%;font-size:18px;padding:12px;border-radius:10px;border:2px soli
 </div>
 <div id="pE" hidden>
 <div class="card">
+<label style="margin-top:0">ซิงค์ข้อมูลข้ามเครื่อง</label>
+<p class="note" id="o_acc_msg" style="margin:4px 0 10px">กำลังโหลด…</p>
+<button class="reset" id="o_acc_btn" type="button">เข้าสู่ระบบด้วย Google</button>
+</div>
+<div class="card">
 <label for="o_mode">คิดจาก</label>
 <select id="o_mode"><option value="salary">เงินเดือน</option><option value="hour">ค่าแรงต่อชั่วโมง</option></select>
 <label id="o_rl" for="o_rate">เงินเดือน (บาท)</label>
@@ -390,7 +395,16 @@ $('tE').onclick=function(){tab('E')};
 /* OT page */
 var OK='ot-calc-v1',os={mode:'salary',rate:'',items:[]};
 try{var ox=JSON.parse(localStorage.getItem(OK)||'null');if(ox){os.mode=ox.mode==='hour'?'hour':'salary';os.rate=ox.rate||'';os.items=Array.isArray(ox.items)?ox.items:[]}}catch(e){}
-function osave(){try{localStorage.setItem(OK,JSON.stringify(os))}catch(e){}}
+function osave(){try{localStorage.setItem(OK,JSON.stringify(os))}catch(e){}if(window.__otPush)window.__otPush({mode:os.mode,rate:os.rate,items:os.items})}
+window.__otGet=function(){return{mode:os.mode,rate:os.rate,items:os.items}};
+window.__otApply=function(d){
+var n={mode:d.mode==='hour'?'hour':'salary',rate:d.rate==null?'':String(d.rate),items:Array.isArray(d.items)?d.items:[]};
+if(JSON.stringify(n)===JSON.stringify(window.__otGet()))return;
+os.mode=n.mode;os.rate=n.rate;os.items=n.items;
+try{localStorage.setItem(OK,JSON.stringify(os))}catch(e){}
+$('o_mode').value=os.mode;if(document.activeElement!==$('o_rate'))$('o_rate').value=os.rate;
+orender();
+};
 function p2(n){return String(n).padStart(2,'0')}
 var oview='month',on0=new Date(),oym=on0.getFullYear()+'-'+p2(on0.getMonth()+1);
 var MN=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
@@ -450,6 +464,7 @@ os.items.push({id:Date.now(),d:$('o_d').value,s:$('o_s').value,e:$('o_e').value,
 oym=$('o_d').value.slice(0,7);osave();orender();
 };
 orender();
+setTimeout(function(){var m=$('o_acc_msg');if(m&&m.textContent==='กำลังโหลด…')m.textContent='ยังเชื่อมต่อ Firebase ไม่ได้ — ข้อมูลเก็บในเครื่องนี้เท่านั้น'},6000);
 function petPlay(t){
 var el=$('pet'+t);if(!el)return;
 el.classList.remove('hop');void el.offsetWidth;el.classList.add('hop');if(t==='E')return;
@@ -495,6 +510,85 @@ $('aDec').onclick=function(){setA('dec')};
 $('reset3').onclick=function(){['old3','new3','adj3'].forEach(function(i){$(i).value=''});setA('inc')};
 calc3();
 })();
+</script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getAuth,onAuthStateChanged,GoogleAuthProvider,signInWithPopup,signInWithRedirect,getRedirectResult,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,getFirestore,doc,onSnapshot,setDoc} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const firebaseConfig={
+  apiKey:"AIzaSyDsxyR46mA90tSvxIw9EL40ZdM11TEj-R4",
+  authDomain:"pricing-5a840.firebaseapp.com",
+  projectId:"pricing-5a840",
+  storageBucket:"pricing-5a840.firebasestorage.app",
+  messagingSenderId:"364706974216",
+  appId:"1:364706974216:web:708a5174dedcb02081dfbd",
+  measurementId:"G-L0309CSB0M"
+};
+if(/\.(web\.app|firebaseapp\.com)$/.test(location.hostname))firebaseConfig.authDomain=location.hostname;
+
+const app=initializeApp(firebaseConfig);
+const auth=getAuth(app);
+let db;
+try{db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}catch(e){db=getFirestore(app)}
+
+const msg=document.getElementById('o_acc_msg'),btn=document.getElementById('o_acc_btn');
+const show=t=>{msg.textContent=t};
+let uid=null,unsub=null,first=true;
+const ref=()=>doc(db,'users',uid,'apps','ot');
+
+window.__otPush=function(d){
+  if(!uid)return;
+  setDoc(ref(),{mode:d.mode,rate:String(d.rate==null?'':d.rate),items:d.items,updatedAt:Date.now()})
+    .catch(e=>show('บันทึกขึ้นคลาวด์ไม่สำเร็จ: '+(e.code||e.message)));
+};
+function merge(c,l){
+  const ci=c.items||[],ids=new Set(ci.map(x=>x.id));
+  const extra=(l.items||[]).filter(x=>!ids.has(x.id));
+  return{mode:c.mode||l.mode,rate:(c.rate!=null&&c.rate!=='')?c.rate:l.rate,items:ci.concat(extra)};
+}
+async function login(){
+  const p=new GoogleAuthProvider();
+  const standalone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+  try{
+    if(standalone)await signInWithRedirect(auth,p);else await signInWithPopup(auth,p);
+  }catch(e){
+    if(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment'){
+      try{await signInWithRedirect(auth,p)}catch(x){show('เข้าสู่ระบบไม่สำเร็จ: '+(x.code||x.message))}
+    }else if(e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request'){
+      show('เข้าสู่ระบบไม่สำเร็จ: '+(e.code||e.message));
+    }
+  }
+}
+getRedirectResult(auth).catch(e=>show('เข้าสู่ระบบไม่สำเร็จ: '+(e.code||e.message)));
+
+onAuthStateChanged(auth,user=>{
+  if(unsub){unsub();unsub=null}
+  if(!user){
+    uid=null;btn.textContent='เข้าสู่ระบบด้วย Google';btn.onclick=login;
+    show('ยังไม่ได้เข้าสู่ระบบ — ข้อมูลเก็บในเครื่องนี้เท่านั้น');return;
+  }
+  uid=user.uid;first=true;
+  btn.textContent='ออกจากระบบ';btn.onclick=()=>signOut(auth);
+  show('กำลังซิงค์… '+(user.email||''));
+  unsub=onSnapshot(ref(),{includeMetadataChanges:true},snap=>{
+    const local=window.__otGet();
+    if(first){
+      if(!snap.exists()&&snap.metadata.fromCache)return;
+      first=false;
+      if(!snap.exists()){window.__otPush(local)}
+      else{
+        const c=snap.data(),m=merge(c,local);
+        window.__otApply(m);
+        if(m.items.length!==(c.items||[]).length)window.__otPush(m);
+      }
+    }else{
+      if(snap.metadata.hasPendingWrites||!snap.exists())return;
+      window.__otApply(snap.data());
+    }
+    show('ซิงค์แล้ว · '+(user.email||''));
+  },err=>show(err.code==='permission-denied'?'ยังไม่ได้ตั้ง Security Rules ของ Firestore (permission-denied)':'ซิงค์ไม่สำเร็จ: '+(err.code||err.message)));
+});
 </script>
 </body>
 </html>
