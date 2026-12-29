@@ -423,8 +423,8 @@ return{total:total,inside:inside,out:out,payIn:it.hol?inside/60*r:0,payOut:out/6
 }
 function orender(){
 $('o_rl').textContent=os.mode==='salary'?'เงินเดือน (บาท)':'ค่าแรง/ชม. (บาท)';
-$('o_info').textContent='เวลางาน 08:00–17:30 (8.5 ชม. ไม่รวมพักเที่ยง 1 ชม.) · ค่าแรง '+f(orate())+' บาท/ชม.'+(os.mode==='salary'?' (เงินเดือน ÷ 30 ÷ 8)':'');
-var T=0,O=0,PO=0,PI=0,L=$('o_list');L.innerHTML='';
+$('o_info').textContent='เวลางาน 08:00–17:30 (8.5 ชม. ไม่รวมพักเที่ยง 1 ชม.) · ค่าแรง '+f(orate())+' บาท/ชม.'+(os.mode==='salary'?' (เงินเดือน ÷ 30 ÷ 8)':'')+' · ปัดเศษ OT รวมขึ้นทุก 30 น.';
+var T=0,O_work=0,O_hol=0,PI=0,L=$('o_list');L.innerHTML='';
 var vis=oview==='month'?os.items.filter(function(x){return x.d.slice(0,7)===oym}):os.items;
 $('o_vm').classList.toggle('on',oview==='month');$('o_va').classList.toggle('on',oview==='all');
 $('o_mn').style.display=oview==='month'?'flex':'none';
@@ -432,13 +432,24 @@ var yp=oym.split('-');$('o_ml').textContent=MN[+yp[1]-1]+' '+(+yp[0]+543);
 $('o_bl').textContent=oview==='month'?'รวมเดือน'+MN[+yp[1]-1]+' (บาท)':'รวมทั้งหมด (บาท)';
 if(!vis.length)L.innerHTML='<div class="empty">ยังไม่มีรายการ</div>';
 vis.slice().sort(function(x,y){return y.d.localeCompare(x.d)}).forEach(function(it){
-var c=ocalc(it);T+=c.total;O+=c.out;PO+=c.payOut;PI+=c.payIn;
+var c=ocalc(it);T+=c.total;
+if(it.hol){O_hol+=c.out;}else{O_work+=c.out;}
+PI+=c.payIn;
 var row=document.createElement('div');row.className='it';
 row.innerHTML='<div><div>'+odow(it.d)+' '+odstr(it.d)+'<span class="tag'+(it.hol?' h':'')+'">'+(it.hol?'วันหยุด x3':'วันทำงาน x1.5')+'</span></div><small>'+it.s+'–'+it.e+' · นอกเวลา '+ofh(c.out)+'</small></div><div style="display:flex;align-items:center;gap:4px"><div class="amt">'+f(c.payIn+c.payOut)+'</div><button class="del" type="button" aria-label="ลบ">✕</button></div>';
 row.querySelector('.del').onclick=function(){os.items=os.items.filter(function(x){return x.id!==it.id});osave();orender()};
 L.appendChild(row);
 });
-$('o_t1').textContent=ofh(T);$('o_t2').textContent=ofh(O);$('o_t3').textContent=f(PO);$('o_t4').textContent=f(PI);$('o_t5').textContent=f(PO+PI);
+var r=orate();
+var O_work_r=O_work>0?Math.ceil(O_work/30)*30:0;
+var O_hol_r=O_hol>0?Math.ceil(O_hol/30)*30:0;
+var O_total_r=O_work_r+O_hol_r;
+var PO=(O_work_r/60*r*1.5)+(O_hol_r/60*r*3);
+$('o_t1').textContent=ofh(T);
+$('o_t2').textContent=ofh(O_total_r);
+$('o_t3').textContent=f(PO);
+$('o_t4').textContent=f(PI);
+$('o_t5').textContent=f(PO+PI);
 }
 function omk(id,def){
 var box=$(id);box.className='tsel';
