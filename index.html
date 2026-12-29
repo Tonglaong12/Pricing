@@ -276,7 +276,8 @@ select{width:100%;font-size:18px;padding:12px;border-radius:10px;border:2px soli
 <div class="card">
 <label style="margin-top:0">ซิงค์ข้อมูลข้ามเครื่อง</label>
 <p class="note" id="o_acc_msg" style="margin:4px 0 10px">กำลังโหลด…</p>
-<button class="reset" id="o_acc_btn" type="button">เข้าสู่ระบบด้วย Google</button>
+<div id="o_acc_form"><input id="o_code" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="รหัสซิงค์ (ตั้งเอง อย่างน้อย 12 ตัว)"></div>
+<button class="reset" id="o_acc_btn" type="button" style="margin-top:10px">เชื่อมต่อ</button>
 </div>
 <div class="card">
 <label for="o_mode">คิดจาก</label>
@@ -513,7 +514,6 @@ calc3();
 </script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import {getAuth,onAuthStateChanged,GoogleAuthProvider,signInWithPopup,signInWithRedirect,getRedirectResult,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,getFirestore,doc,onSnapshot,setDoc} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const firebaseConfig={
@@ -525,20 +525,22 @@ const firebaseConfig={
   appId:"1:364706974216:web:708a5174dedcb02081dfbd",
   measurementId:"G-L0309CSB0M"
 };
-if(/\.(web\.app|firebaseapp\.com)$/.test(location.hostname))firebaseConfig.authDomain=location.hostname;
-
 const app=initializeApp(firebaseConfig);
-const auth=getAuth(app);
 let db;
 try{db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}catch(e){db=getFirestore(app)}
 
-const msg=document.getElementById('o_acc_msg'),btn=document.getElementById('o_acc_btn');
+const msg=document.getElementById('o_acc_msg'),btn=document.getElementById('o_acc_btn'),form=document.getElementById('o_acc_form'),inp=document.getElementById('o_code');
+const KEY='ot-sync-id';
 const show=t=>{msg.textContent=t};
-let uid=null,unsub=null,first=true;
-const ref=()=>doc(db,'users',uid,'apps','ot');
+let docId=null,unsub=null,first=true;
+const ref=()=>doc(db,'sync',docId);
 
+async function sha(s){
+  const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('ot-sync:'+s));
+  return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,'0')).join('');
+}
 window.__otPush=function(d){
-  if(!uid)return;
+  if(!docId)return;
   setDoc(ref(),{mode:d.mode,rate:String(d.rate==null?'':d.rate),items:d.items,updatedAt:Date.now()})
     .catch(e=>show('บันทึกขึ้นคลาวด์ไม่สำเร็จ: '+(e.code||e.message)));
 };
@@ -547,30 +549,14 @@ function merge(c,l){
   const extra=(l.items||[]).filter(x=>!ids.has(x.id));
   return{mode:c.mode||l.mode,rate:(c.rate!=null&&c.rate!=='')?c.rate:l.rate,items:ci.concat(extra)};
 }
-async function login(){
-  const p=new GoogleAuthProvider();
-  const standalone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
-  try{
-    if(standalone)await signInWithRedirect(auth,p);else await signInWithPopup(auth,p);
-  }catch(e){
-    if(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment'){
-      try{await signInWithRedirect(auth,p)}catch(x){show('เข้าสู่ระบบไม่สำเร็จ: '+(x.code||x.message))}
-    }else if(e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request'){
-      show('เข้าสู่ระบบไม่สำเร็จ: '+(e.code||e.message));
-    }
-  }
+function ui(connected){
+  form.style.display=connected?'none':'block';
+  btn.textContent=connected?'ตัดการเชื่อมต่อ':'เชื่อมต่อ';
+  btn.onclick=connected?disconnect:connect;
 }
-getRedirectResult(auth).catch(e=>show('เข้าสู่ระบบไม่สำเร็จ: '+(e.code||e.message)));
-
-onAuthStateChanged(auth,user=>{
+function start(id){
   if(unsub){unsub();unsub=null}
-  if(!user){
-    uid=null;btn.textContent='เข้าสู่ระบบด้วย Google';btn.onclick=login;
-    show('ยังไม่ได้เข้าสู่ระบบ — ข้อมูลเก็บในเครื่องนี้เท่านั้น');return;
-  }
-  uid=user.uid;first=true;
-  btn.textContent='ออกจากระบบ';btn.onclick=()=>signOut(auth);
-  show('กำลังซิงค์… '+(user.email||''));
+  docId=id;first=true;ui(true);show('กำลังซิงค์…');
   unsub=onSnapshot(ref(),{includeMetadataChanges:true},snap=>{
     const local=window.__otGet();
     if(first){
@@ -586,9 +572,25 @@ onAuthStateChanged(auth,user=>{
       if(snap.metadata.hasPendingWrites||!snap.exists())return;
       window.__otApply(snap.data());
     }
-    show('ซิงค์แล้ว · '+(user.email||''));
-  },err=>show(err.code==='permission-denied'?'ยังไม่ได้ตั้ง Security Rules ของ Firestore (permission-denied)':'ซิงค์ไม่สำเร็จ: '+(err.code||err.message)));
-});
+    show('เชื่อมต่อแล้ว · ข้อมูลซิงค์ข้ามเครื่องด้วยรหัสเดียวกัน');
+  },err=>show(err.code==='permission-denied'?'ยังไม่ได้ตั้ง Rules ของ Firestore (permission-denied)':'ซิงค์ไม่สำเร็จ: '+(err.code||err.message)));
+}
+async function connect(){
+  const c=inp.value.trim();
+  if(c.length<12){show('รหัสสั้นเกินไป ต้องอย่างน้อย 12 ตัวอักษร');return}
+  try{
+    const id=await sha(c);
+    try{localStorage.setItem(KEY,id)}catch(e){}
+    inp.value='';start(id);
+  }catch(e){show('เชื่อมต่อไม่สำเร็จ: '+(e.message||e))}
+}
+function disconnect(){
+  if(unsub){unsub();unsub=null}
+  docId=null;try{localStorage.removeItem(KEY)}catch(e){}
+  ui(false);show('ยังไม่ได้เชื่อมต่อ — ข้อมูลเก็บในเครื่องนี้เท่านั้น (ข้อมูลบนคลาวด์ยังอยู่)');
+}
+let saved=null;try{saved=localStorage.getItem(KEY)}catch(e){}
+if(saved){start(saved)}else{ui(false);show('ยังไม่ได้เชื่อมต่อ — ข้อมูลเก็บในเครื่องนี้เท่านั้น ใส่รหัสเดียวกันทุกเครื่องเพื่อซิงค์')}
 </script>
 </body>
 </html>
